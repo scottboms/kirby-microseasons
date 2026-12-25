@@ -1,51 +1,40 @@
 <?php
 
-/**
- * Kirby Japanese Microseasons Plugin
- *
- * @author Scott Boms <plugins@scottboms.com>
- * @license MIT
-**/
-
-load([
-  'Scottboms\Microseasons\Season' => __DIR__ . '/classes/Microseasons.php',
-	'Scottboms\Microseasons\MicroseasonsField' => __DIR__ . '/fields/MicroseasonsField.php'
-]);
-
-use Scottboms\Microseasons\Season;
-use Scottboms\Microseasons\MicroseasonsField;
-use Kirby\Toolkit\Date;
 use Kirby\Cms\App;
+use Scottboms\Microseasons\MicroseasonsField;
+use Scottboms\Microseasons\Options;
+use Scottboms\Microseasons\Season;
 
-$version = App::version() ?? '0.0.0';
-if (
-    version_compare($version, '6.0.0', '<') ||
-    version_compare($version, '7.0.0', '>=')
-) {
+$version = App::version();
+if (version_compare($version, '6.0.0', '<') || version_compare($version, '7.0.0', '>=')) {
     throw new Exception('Microseasons requires Kirby 6');
 }
 
-Kirby::plugin('scottboms/kirby-microseasons', 
-  info: [
-    'homepage' => 'https://github.com/scottboms/kirby-microseasons',
-		'license' => 'MIT',
-		'version' => '6.0.1',
-		'authors' => [['name' => 'Scott Boms']]
-  ],
-  
-  extends: [
-    'options' => [
-      'cache' => True,
-      'wrapper' => 'div',
-      'class' => 'microseasons',
-      'includedates' => True,
-      'dateformat' => 'M d'
+load([
+    Season::class => __DIR__ . '/classes/Microseasons.php',
+    Options::class => __DIR__ . '/classes/Options.php',
+    MicroseasonsField::class => __DIR__ . '/fields/MicroseasonsField.php',
+]);
+
+App::plugin('scottboms/microseasons',
+    info: [
+        'homepage' => 'https://github.com/scottboms/kirby-microseasons',
+        'license' => 'MIT',
+        'version' => '6.1.0',
+        'authors' => [['name' => 'Scott Boms']],
     ],
-    'snippets' => [
-      'microseasons' => __DIR__ . '/snippets/microseasons.php'
-    ],
-    'fields' => [
-      'microseasons' => \Scottboms\Microseasons\MicroseasonsField::class
+    extends: [
+        'options' => Options::DEFAULTS,
+        'snippets' => [
+            'microseasons' => __DIR__ . '/snippets/microseasons.php',
+        ],
+        'fields' => [
+            'microseasons' => MicroseasonsField::class,
+        ],
+        'siteMethods' => [
+            'microseason' => function (?string $date = null): ?array {
+                return $date === null ? Season::current() : Season::forDate($date);
+            },
+        ],
     ]
-  ]
 );

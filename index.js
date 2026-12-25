@@ -1,11 +1,1 @@
-panel.plugin(`scottboms/microseasons`,{fields:{microseasons:{inheritAttrs:!1,props:{help:String,label:String,name:String,type:String,microSeason:{type:Object,default:()=>({})}},template:`
-      <k-field class="k-microseasons" 
-        :help="help"
-        :input="false"
-        :label="label"
-        :name="name"
-        :type="type">
-          <k-box style="--width: 1/1">
-            <k-text size="medium"><b>{{ microSeason['period'] }}</b> &mdash; {{ microSeason['name'] }} {{ microSeason['translation'] }} <span class="k-help">({{ microSeason['start'] }}&ndash;{{ microSeason['end'] }})</span></k-text>
-          </k-box>
-      </k-field>`}}});
+import{createBlock as e,createCommentVNode as t,createElementBlock as n,createElementVNode as r,createTextVNode as i,openBlock as a,resolveComponent as o,toDisplayString as s,withCtx as c}from"vue";var l=(e,t)=>{let n=e.__vccOpts||e;for(let[e,r]of t)n[e]=r;return n},u={inheritAttrs:!1,props:{help:String,label:String,name:String,type:String,icon:String,theme:String,layout:String,showPeriod:Boolean,showTranslation:Boolean,showDates:Boolean,microSeason:Object}},d=[`data-layout`],f={key:0},p={key:1,lang:`ja`},m={key:0,lang:`ja`},h={key:2,class:`k-microseasons-dates`},g=/*#__PURE__*/ l(u,[[`render`,function(l,u,g,_,v,y){let b=o(`k-box`),x=o(`k-field`);return a(),e(x,{class:`k-microseasons`,help:g.help,input:!1,label:g.label,name:g.name,type:g.type},{default:c(()=>[g.microSeason?(a(),e(b,{key:0,theme:g.theme,icon:g.icon},{default:c(()=>[r(`div`,{class:`k-microseasons-content`,"data-layout":g.layout},[g.showPeriod?(a(),n(`strong`,f,s(g.microSeason.period),1)):t(`v-if`,!0),g.showTranslation&&g.microSeason.translation&&g.layout===`stacked`?(a(),n(`span`,p,s(g.microSeason.translation),1)):t(`v-if`,!0),r(`span`,null,[i(s(g.microSeason.name)+` `,1),g.showTranslation&&g.microSeason.translation&&g.layout!==`stacked`?(a(),n(`span`,m,s(g.microSeason.translation),1)):t(`v-if`,!0)]),g.showDates?(a(),n(`span`,h,s(g.microSeason.startLabel)+` – `+s(g.microSeason.endLabel),1)):t(`v-if`,!0)],8,d)]),_:1},8,[`theme`,`icon`])):(a(),e(b,{key:1,theme:`notice`,icon:`alert`},{default:c(()=>[...u[0]||=[i(`Microseason unavailable.`,-1)]]),_:1}))]),_:1},8,[`help`,`label`,`name`,`type`])}],[`__scopeId`,`data-v-7ee5c817`]]);panel.plugin(`scottboms/microseasons`,{fields:{microseasons:g}});

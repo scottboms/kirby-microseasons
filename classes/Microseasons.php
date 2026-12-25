@@ -1,84 +1,115 @@
 <?php
 
 namespace Scottboms\Microseasons;
-use Kirby\Toolkit\Date;
-use Kirby\Form\Field\DisplayField;
 
-class Season {
-  
-  public static function getCurrentDate(): string {
-    $currentDate = date('Y-m-d');
-    return $currentDate;
-  }
-  
-  public static function getAllSeasons(): string {
-    return __DIR__ . '/../microseasons.json';
-  }
+use DateTimeImmutable;
+use Kirby\Data\Json;
+use Kirby\Exception\Exception;
 
-  public static function getSeason($today, $jsonFileUrl): array {
-    // fetch and decode the JSON data from the external link
-    $json = file_get_contents($jsonFileUrl);
-    $seasonsArray = json_decode($json, true);
+final class Season
+{
+    private static function calendar(): array
+    {
+        static $calendar;
+        if ($calendar !== null) {
+            return $calendar;
+        }
 
-    // convert $today passed to 4-character mmdd format
-    // since we don't care about the specific year
-    $timestamp = Date::createFromFormat('Y-m-d', $today);
-    if(!$timestamp) {
-      // fallback to the current date if $today is invalid
-      $today = date('Y-m-d');
-      $timestamp = Date::createFromFormat('Y-m-d', $today);
+        try {
+            $rows = Json::read(__DIR__ . '/../microseasons.json');
+        } catch (Exception) {
+            return $calendar = [];
+        }
+
+        if (!array_is_list($rows) || count($rows) !== 72) {
+            return $calendar = [];
+        }
+
+        foreach ($rows as $index => $row) {
+            if (!is_array($row)) {
+                return $calendar = [];
+            }
+            $rows[$index]['translation'] = is_string($row['translation'] ?? null) ? trim($row['translation']) : '';
+            foreach (['period', 'name', 'start', 'end'] as $key) {
+                if (!is_string($row[$key] ?? null) || trim($row[$key]) === '') {
+                    return $calendar = [];
+                }
+            }
+            foreach (['start', 'end'] as $key) {
+                if (!preg_match('/^(\d{2})-(\d{2})$/D', $row[$key], $parts)
+                    || !checkdate((int)$parts[1], (int)$parts[2], 2000)) {
+                    return $calendar = [];
+                }
+            }
+        }
+
+        return $calendar = $rows;
     }
 
-    // safely get the year from the parsed date
-    $currentYear = $timestamp ? $timestamp->format('Y') : date('Y');
-
-    $wrapper = option('scottboms.microseasons.wrapper') ?? 'div';
-    $class = option('scottboms.microseasons.class') ?? 'microseasons';
-    $includedates = option('scottboms.microseasons.includedates') ?? True;
-
-    // initialize $currentSeason to hold an array of data to return
-    $currentSeason = array();
-
-    // check which season the current date falls within
-    foreach ($seasonsArray as $season) {
-      // handle updating the raw dates from the json values
-      $start = Date::createFromFormat('Y-m-d', $currentYear . '-' . substr($season["start"], 5));
-      $end = Date::createFromFormat('Y-m-d', $currentYear . '-' . substr($season["end"], 5));
-
-      // adjust the start and end dates to handle year transitions
-      if ($start > $end) {
-        if ($timestamp >= $start || $timestamp <= $end) {
-          $season['start'] = Season::convertDateFormat($start);
-          $season['end'] = Season::convertDateFormat($end);
-          $season['wrapper'] = $wrapper;
-          $season['class'] = $class;
-          $season['includedates'] = $includedates;
-          $season['year'] = $currentYear;
-          $season['start'] = $season['start'];
-          $season['end'] = $season['end'];
-          return $currentSeason[] = $season; // return the matching season
-        }
-      } else {
-        if ($timestamp >= $start && $timestamp <= $end) {
-          $season['start'] = Season::convertDateFormat($start);
-          $season['end'] = Season::convertDateFormat($end);
-          $season['wrapper'] = $wrapper;
-          $season['class'] = $class;
-          $season['includedates'] = $includedates;
-          $season['year'] = $currentYear;
-          $season['start'] = $season['start'];
-          $season['end'] = $season['end'];
-          return $currentSeason[] = $season; // return the matching season
-        }
-      }
+    public static function current(): ?array
+    {
+        return self::forDate(date('Y-m-d'));
     }
-    return $currentSeason;
-  }
 
-  public static function convertDateFormat($dateString): string {
-    $dateFormat = option("scottboms.microseasons.dateformat") ?? 'M d';
+    public static function forDate(string $date): ?array
+    {
+        if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $date, $parts)
+            || !checkdate((int)$parts[2], (int)$parts[3], (int)$parts[1])) {
+            return null;
+        }
 
-    $reformattedDate = $dateString->format($dateFormat);
-    return $reformattedDate;
-  }
+        // Compare recurring dates before constructing any year-specific dates.
+        $day = substr($date, 5);
+        foreach (self::calendar() as $index => $row) {
+            if ($day >= $row['start'] && $day <= $row['end']) {
+                return self::resolve($row, $index, (int)$parts[1]);
+            }
+        }
+
+        return null;
+    }
+
+    private static function resolve(array $row, int $index, int $year): array
+    {
+        if ($row['end'] === '02-29' && !checkdate(2, 29, $year)) {
+            $row['end'] = '02-28';
+        }
+
+        $row['start'] = sprintf('%04d-%s', $year, $row['start']);
+        $row['end'] = sprintf('%04d-%s', $year, $row['end']);
+        $row['year'] = $year;
+        $row['number'] = $index + 1;
+        return $row;
+    }
+
+    public static function all(?int $year = null): array
+    {
+        $year ??= (int)date('Y');
+        $seasons = [];
+        foreach (self::calendar() as $index => $row) {
+            $seasons[] = self::resolve($row, $index, $year);
+        }
+        return $seasons;
+    }
+
+    public static function next(?string $date = null): ?array
+    {
+        return self::adjacent($date, 'end', '+1 day');
+    }
+
+    public static function previous(?string $date = null): ?array
+    {
+        return self::adjacent($date, 'start', '-1 day');
+    }
+
+    private static function adjacent(?string $date, string $boundary, string $offset): ?array
+    {
+        $season = self::forDate($date ?? date('Y-m-d'));
+        if ($season === null) {
+            return null;
+        }
+
+        $day = new DateTimeImmutable($season[$boundary]);
+        return self::forDate($day->modify($offset)->format('Y-m-d'));
+    }
 }

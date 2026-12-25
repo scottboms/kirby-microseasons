@@ -2,7 +2,7 @@
 
 ![Plugin Preview](src/assets/microseasons-plugin.jpg)
 
-Output information for one of the [72 Japanese micro season](https://www.nippon.com/en/features/h00124/) based on the current date directly into your Kirby templates and customize using the provided options in your Kirby `config.php` file.
+Display the current [Japanese microseason](https://www.nippon.com/en/features/h00124/) in a template or the Kirby Panel. The calendar follows 72 fixed date ranges in the site timezone.
 
 ## Requirements
 
@@ -29,37 +29,102 @@ $ git submodule add https://github.com/scottboms/kirby-microseasons.git site/plu
 
 ## Usage
 
-In any template, drop in the following line to include the output from this plugin in your site.
-
-```
-  <?= snippet('microseasons') ?>
+```php
+<?php snippet('microseasons') ?>
 ```
 
-## Configuration Options
-
-If you want to modify the wrapper HTML element, change the wrapper class, or output the date information in a custom format, you can configure this using the included plugin options. Date formatting follows the [available format options from PHP](https://www.php.net/manual/en/function.date.php).
+Pass an ISO date to display the microseason for a specific day. Snippet arguments override site settings for this call only.
 
 ```php
-<?php
-  return [
+<?php snippet('microseasons', [
+    'date' => '2025-03-01',
+    'wrapper' => 'aside',
+    'class' => 'post-season',
+    'showTranslation' => false,
+    'dateFormat' => 'F j',
+]) ?>
+```
+
+Missing calendar data and invalid dates produce no markup. Each visible date has its own `time` element with an ISO `datetime` attribute.
+
+## Configuration
+
+These are the defaults for `site/config/config.php`.
+
+```php
+return [
     'scottboms.microseasons' => [
-      'wrapper' => 'div', // e.g. div, article, section, span, etc.
-      'class' => 'microseasons', 
-      'includedates' => True, // True | False
-      'dateformat' => 'M d, Y' // e.g. 'M d', 'Y-m-d', etc.
+        'showDates' => true,
+        'showTranslation' => true,
+        'showPeriod' => true,
+        'dateFormat' => 'M d',
+
+        // Snippet only
+        'wrapper' => 'div',
+        'class' => 'microseasons',
+
+        // Panel only
+        'layout' => 'inline',
+        'icon' => null,
+        'theme' => null,
     ],
-  ]
+];
 ```
 
-## Field
+The snippet and field share the visibility settings and [PHP date format](https://www.php.net/manual/en/datetime.format.php). The legacy keys `includedates` and `dateformat` still work. When both forms are set at the same level, the newer names take precedence.
 
-The plugin also includes a custom `field` type called `microseasons` that you can use to display information within the panel. This can be added to a blueprint and also adopts any defined configuration options.
+Supported wrappers are `div`, `section`, `article`, `aside`, `header`, `footer`, `main`, `figure`, `li` and `span`. Other values fall back to `div`.
 
-```yml
+## Panel field
+
+The read-only Kirby 6 field displays today's microseason without saving content. Blueprint properties override site settings. Choose `inline` for a wrapping row or `stacked` for a column.
+
+```yaml
 fields:
-	microseasons:
- 	type: microseasons
+  microseasons:
+    type: microseasons
+    label: Current Microseason
+    layout: stacked
+    icon: calendar
+    theme: info
+    showDates: true
+    showTranslation: true
+    showPeriod: true
+    dateFormat: M j
 ```
+
+## Template data
+
+```php
+$today = $site->microseason();
+$season = $site->microseason('2025-03-01');
+
+if ($season !== null) {
+    echo esc($season['name']);
+}
+```
+
+Each result contains `period`, `name`, `translation` (Japanese), `start` and `end` (inclusive ISO dates), `year` and `number` (1–72, starting February 4). Invalid dates or an unavailable calendar return `null`.
+
+```php
+use Scottboms\Microseasons\Season;
+
+Season::current();
+Season::forDate('2025-03-01');
+Season::previous();
+Season::next('2025-12-31');
+Season::all(2025);
+```
+
+Previous and next default to today. The full list defaults to the current year and follows microseason number order. The calendar is decoded once per request.
+
+## Upgrading
+
+The Kirby plugin ID is now `scottboms/microseasons`. Update any direct plugin lookups. The Composer package, installation folder, snippet and field names are unchanged. For custom PHP integrations, replace calls to the former `Season::getSeason()` helper with `$site->microseason($date)`. Format the returned ISO dates in your template. The bundled JSON now stores month-day pairs in calendar order starting February 4.
+
+## Development
+
+From the plugin directory in a Kirby installation, run `php tests/run.php`. After editing the Vue component, run `npm run build` with kirbyup installed. Include both `index.js` and `index.css` in deployments.
 
 ## Disclaimer
 
