@@ -31,9 +31,18 @@ App::plugin('scottboms/microseasons',
         'fields' => [
             'microseasons' => MicroseasonsField::class,
         ],
+        'tags' => [
+            'microseason' => require __DIR__ . '/tags/microseason.php',
+        ],
         'siteMethods' => [
-            'microseason' => function (?string $date = null): ?array {
-                return $date === null ? Season::current() : Season::forDate($date);
+            'microseason' => function (?string $date = null, ?string $timezone = null): ?array {
+                return $date === null ? Season::current($timezone) : Season::forDate($date);
+            },
+            'previousMicroseason' => function (?string $date = null, ?string $timezone = null): ?array {
+                return Season::previous($date, $timezone);
+            },
+            'nextMicroseason' => function (?string $date = null, ?string $timezone = null): ?array {
+                return Season::next($date, $timezone);
             },
         ],
     ]

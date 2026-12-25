@@ -14,6 +14,11 @@ final class Options
         'dateformat' => 'M d',
         'showTranslation' => true,
         'showPeriod' => true,
+        'timezone' => null,
+        'showNumber' => false,
+        'showPrevious' => false,
+        'showNext' => false,
+        'showProgress' => false,
         'layout' => 'inline',
         'icon' => null,
         'theme' => null,
@@ -31,11 +36,32 @@ final class Options
         return $options;
     }
 
-    public static function dates(array $season, string $format): array
+    public static function rows(string $date, bool $previous, bool $next, ?string $format, ?string $timezone): array
     {
+        $current = Season::forDate($date);
+        if ($current === null) {
+            return [];
+        }
+
+        $rows = array_filter([
+            'previous' => $previous ? Season::previous($date) : null,
+            'current' => $current,
+            'next' => $next ? Season::next($date) : null,
+        ]);
+        if ($format !== null) {
+            foreach ($rows as $key => $season) {
+                $rows[$key] += self::dates($season, $format, $timezone);
+            }
+        }
+        return $rows;
+    }
+
+    public static function dates(array $season, string $format, ?string $timezone = null): array
+    {
+        $zone = Season::timezone($timezone);
         return [
-            'startLabel' => (new DateTimeImmutable($season['start']))->format($format),
-            'endLabel' => (new DateTimeImmutable($season['end']))->format($format),
+            'startLabel' => (new DateTimeImmutable($season['start'], $zone))->format($format),
+            'endLabel' => (new DateTimeImmutable($season['end'], $zone))->format($format),
         ];
     }
 }

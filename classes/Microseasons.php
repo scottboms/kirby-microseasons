@@ -3,6 +3,7 @@
 namespace Scottboms\Microseasons;
 
 use DateTimeImmutable;
+use DateTimeZone;
 use Kirby\Data\Json;
 use Kirby\Exception\Exception;
 
@@ -46,9 +47,41 @@ final class Season
         return $calendar = $rows;
     }
 
-    public static function current(): ?array
+    public static function timezone(?string $timezone = null): DateTimeZone
     {
-        return self::forDate(date('Y-m-d'));
+        foreach ([$timezone, option('scottboms.microseasons.timezone')] as $name) {
+            if (is_string($name) && in_array($name, DateTimeZone::listIdentifiers(DateTimeZone::ALL_WITH_BC), true)) {
+                return new DateTimeZone($name);
+            }
+        }
+
+        return new DateTimeZone(date_default_timezone_get());
+    }
+
+    public static function today(?string $timezone = null): string
+    {
+        return (new DateTimeImmutable('now', self::timezone($timezone)))->format('Y-m-d');
+    }
+
+    public static function progress(string $date): ?array
+    {
+        $season = self::forDate($date);
+        if ($season === null) {
+            return null;
+        }
+
+        // Count calendar days independently of daylight saving changes.
+        $utc = new DateTimeZone('UTC');
+        $start = new DateTimeImmutable($season['start'], $utc);
+        return [
+            'day' => 1 + $start->diff(new DateTimeImmutable($date, $utc))->days,
+            'total' => 1 + $start->diff(new DateTimeImmutable($season['end'], $utc))->days,
+        ];
+    }
+
+    public static function current(?string $timezone = null): ?array
+    {
+        return self::forDate(self::today($timezone));
     }
 
     public static function forDate(string $date): ?array
@@ -82,9 +115,9 @@ final class Season
         return $row;
     }
 
-    public static function all(?int $year = null): array
+    public static function all(?int $year = null, ?string $timezone = null): array
     {
-        $year ??= (int)date('Y');
+        $year ??= (int)substr(self::today($timezone), 0, 4);
         $seasons = [];
         foreach (self::calendar() as $index => $row) {
             $seasons[] = self::resolve($row, $index, $year);
@@ -92,24 +125,24 @@ final class Season
         return $seasons;
     }
 
-    public static function next(?string $date = null): ?array
+    public static function next(?string $date = null, ?string $timezone = null): ?array
     {
-        return self::adjacent($date, 'end', '+1 day');
+        return self::adjacent($date ?? self::today($timezone), 'end', '+1 day');
     }
 
-    public static function previous(?string $date = null): ?array
+    public static function previous(?string $date = null, ?string $timezone = null): ?array
     {
-        return self::adjacent($date, 'start', '-1 day');
+        return self::adjacent($date ?? self::today($timezone), 'start', '-1 day');
     }
 
-    private static function adjacent(?string $date, string $boundary, string $offset): ?array
+    private static function adjacent(string $date, string $boundary, string $offset): ?array
     {
-        $season = self::forDate($date ?? date('Y-m-d'));
+        $season = self::forDate($date);
         if ($season === null) {
             return null;
         }
 
-        $day = new DateTimeImmutable($season[$boundary]);
+        $day = new DateTimeImmutable($season[$boundary], new DateTimeZone('UTC'));
         return self::forDate($day->modify($offset)->format('Y-m-d'));
     }
 }

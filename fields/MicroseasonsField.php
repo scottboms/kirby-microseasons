@@ -26,6 +26,21 @@ class MicroseasonsField extends DisplayField
     #[Prop(aliases: ['dateformat'], export: false)]
     protected string $dateFormat = 'M d';
 
+    #[Prop]
+    protected bool $showNumber = false;
+
+    #[Prop]
+    protected bool $showProgress = false;
+
+    #[Prop(export: false)]
+    protected bool $showPrevious = false;
+
+    #[Prop(export: false)]
+    protected bool $showNext = false;
+
+    #[Prop(export: false)]
+    protected ?string $timezone = null;
+
     public function config(): array
     {
         return Options::get();
@@ -33,11 +48,18 @@ class MicroseasonsField extends DisplayField
 
     public function props(): array
     {
-        $season = Season::current();
-        if ($season !== null && $this->showDates) {
-            $season += Options::dates($season, $this->dateFormat);
-        }
+        $date = Season::today($this->timezone);
+        $rows = Options::rows(
+            $date, $this->showPrevious, $this->showNext,
+            $this->showDates ? $this->dateFormat : null, $this->timezone
+        );
 
-        return [...parent::props(), 'microSeason' => $season];
+        return [
+            ...parent::props(),
+            'microSeason' => $rows['current'] ?? null,
+            'previousSeason' => $rows['previous'] ?? null,
+            'nextSeason' => $rows['next'] ?? null,
+            'progress' => $this->showProgress ? Season::progress($date) : null,
+        ];
     }
 }

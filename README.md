@@ -47,6 +47,25 @@ Pass an ISO date to display the microseason for a specific day. Snippet argument
 
 Missing calendar data and invalid dates produce no markup. Each visible date has its own `time` element with an ISO `datetime` attribute.
 
+Use `showPrevious` and `showNext` independently to include neighboring seasons in chronological order. Each row has a `data-position` of `previous`, `current` or `next`. Enable `showNumber` to display the annual sequence from #1 on February 4 through #72 on February 3.
+
+## KirbyTag
+
+Insert a single season in KirbyText with any of these forms.
+
+```text
+(microseason: today)
+(microseason: previous number: true)
+(microseason: next timezone: Asia/Tokyo)
+(microseason: 2025-03-01 dates: false period: false translation: true)
+```
+
+The tag uses inline markup. The switches `dates`, `period`, `translation` and `number` accept `true` or `false` and otherwise use the plugin settings.
+
+## Timezones
+
+Use an IANA timezone such as `Asia/Tokyo` in site configuration, a blueprint, a snippet or a KirbyTag. An invalid override falls back to the plugin timezone, then the site's PHP timezone. This controls today's date and date formatting without changing the site's clock. Explicit ISO dates always refer to the calendar day supplied.
+
 ## Configuration
 
 These are the defaults for `site/config/config.php`.
@@ -58,12 +77,17 @@ return [
         'showTranslation' => true,
         'showPeriod' => true,
         'dateFormat' => 'M d',
+        'timezone' => null,
+        'showPrevious' => false,
+        'showNext' => false,
+        'showNumber' => false,
 
         // Snippet only
         'wrapper' => 'div',
         'class' => 'microseasons',
 
         // Panel only
+        'showProgress' => false,
         'layout' => 'inline',
         'icon' => null,
         'theme' => null,
@@ -91,12 +115,22 @@ fields:
     showTranslation: true
     showPeriod: true
     dateFormat: M j
+    timezone: Asia/Tokyo
+    showNumber: true
+    showPrevious: true
+    showNext: true
+    showProgress: true
 ```
+
+The progress indicator counts the current day inclusively. On day 3 of a five-day microseason the bar is 60% full. It updates when the field reloads.
 
 ## Template data
 
 ```php
 $today = $site->microseason();
+$tokyo = $site->microseason(null, 'Asia/Tokyo');
+$previous = $site->previousMicroseason();
+$next = $site->nextMicroseason('2025-12-31');
 $season = $site->microseason('2025-03-01');
 
 if ($season !== null) {
@@ -114,6 +148,7 @@ Season::forDate('2025-03-01');
 Season::previous();
 Season::next('2025-12-31');
 Season::all(2025);
+Season::progress('2025-03-03'); // ['day' => 3, 'total' => 5]
 ```
 
 Previous and next default to today. The full list defaults to the current year and follows microseason number order. The calendar is decoded once per request.

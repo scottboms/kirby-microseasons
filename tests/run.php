@@ -22,6 +22,7 @@ $kirby = new App([
     'roots' => ['index' => __DIR__],
     'options' => [
         'scottboms.microseasons' => [
+            'timezone' => 'Asia/Tokyo',
             'includedates' => false,
             'dateformat' => 'Y',
             'showTranslation' => false,
@@ -41,6 +42,9 @@ foreach ([2024, 2025] as $year) {
             $key = $day->format('Y-m-d');
             check(!isset($days[$key]), "Duplicate date $key");
             check(Season::forDate($key) === $season, "Lookup mismatch on $key");
+            $progress = Season::progress($key);
+            check($progress['day'] === 1 + (new DateTimeImmutable($season['start']))->diff($day)->days, "Day on $key");
+            check($progress['total'] - $progress['day'] === $day->diff($end)->days, "Remaining days on $key");
             $days[$key] = true;
             $day = $day->modify('+1 day');
         }
@@ -84,4 +88,40 @@ $html = snippet('microseasons', [
 check(str_starts_with($html, '<div') && !str_contains($html, '" onclick='), 'Unsafe markup');
 check(!str_contains($html, 'ms__period') && str_contains($html, 'lang="ja"'), 'Visibility');
 check(substr_count($html, '<time ') === 2 && str_contains($html, 'datetime="2025-02-28">2025</time>'), 'Legacy format');
+$site = $kirby->site();
+check($site->previousMicroseason('2025-02-04')['number'] === 72, 'Previous cycle');
+check($site->nextMicroseason('2025-12-31')['year'] === 2026, 'Next calendar year');
+check(Season::progress('2024-02-29') === ['day' => 6, 'total' => 6], 'Leap day progress');
+check(Season::progress('2025-02-29') === null, 'Invalid progress');
+check(Season::timezone('Invalid/Zone')->getName() === 'Asia/Tokyo', 'Configured timezone fallback');
+check(Season::timezone('UTC')->getName() === 'UTC', 'Timezone override');
+check(!isset($default['progress']) && !isset($default['previousSeason']) && !isset($default['nextSeason']) && !$default['showNumber'], 'Opt-in display');
+
+foreach (['Pacific/Kiritimati', 'Pacific/Pago_Pago'] as $zone) {
+    $date = (new DateTimeImmutable('now', new DateTimeZone($zone)))->format('Y-m-d');
+    $field = (new Fields(['local' => [
+        'type' => 'microseasons', 'timezone' => $zone, 'showProgress' => true,
+        'showPrevious' => true, 'showNext' => true, 'showNumber' => true,
+    ]]))->get('local')->toArray();
+    check($field['showNumber'] && $field['progress'] === Season::progress($date), 'Panel progress');
+    check($field['microSeason'] === $site->microseason(null, $zone), 'Local current');
+    check($field['nextSeason'] === $site->nextMicroseason($date), 'Local next');
+    check($field['previousSeason'] === $site->previousMicroseason($date), 'Local previous');
+    foreach (['today' => 'microSeason', 'previous' => 'previousSeason', 'next' => 'nextSeason'] as $value => $key) {
+        $tag = kirbytags("(microseason: $value timezone: $zone number: true)");
+        check(str_contains($tag, '#' . $field[$key]['number'] . '</span>'), "Tag $value in $zone");
+    }
+}
+
+$html = snippet('microseasons', [
+    'date' => '2025-02-04', 'showNumber' => true, 'showPrevious' => true,
+    'showNext' => true, 'showDates' => true, 'dateFormat' => 'Y-m-d e', 'timezone' => 'UTC',
+], true);
+preg_match_all('/ms__number">#(\d+)/', $html, $numbers);
+check($numbers[1] === ['72', '1', '2'], 'Snippet order');
+check(substr_count($html, '<time ') === 6 && str_contains($html, '2025-02-04 UTC'), 'Local labels');
+$tag = kirbytext('Before (microseason: 2025-03-01 dates: false period: false translation: true number: true) after.');
+check(str_contains($tag, '#6') && str_contains($tag, '草木萌動') && str_contains($tag, 'after.</p>'), 'Inline KirbyText');
+check(!str_contains($tag, '<time') && !str_contains($tag, 'Rainwater'), 'Tag switches');
+check(kirbytags('(microseason: 2025-02-29)') === '', 'Invalid tag date');
 echo "Microseasons checks passed on Kirby " . App::version() . PHP_EOL;
