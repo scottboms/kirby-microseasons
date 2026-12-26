@@ -80,6 +80,7 @@ check($custom['layout'] === 'stacked' && $custom['theme'] === 'info' && $custom[
 check($custom['microSeason']['startLabel'] === Season::current()['start'], 'Field format');
 
 $html = snippet('microseasons', [], true);
+check(str_contains($html, 'data-position="current"') && !str_contains($html, 'ms__position'), 'Single season');
 check(!str_contains($html, '<time') && !str_contains($html, 'lang="ja"'), 'Snippet defaults');
 $html = snippet('microseasons', [
     'date' => '2025-02-28', 'showDates' => true, 'showPeriod' => false,
@@ -114,13 +115,19 @@ foreach (['Pacific/Kiritimati', 'Pacific/Pago_Pago'] as $zone) {
 }
 
 $html = snippet('microseasons', [
+    'wrapper' => 'aside', 'class' => 'calendar',
     'date' => '2025-02-04', 'showNumber' => true, 'showPrevious' => true,
     'showNext' => true, 'showDates' => true, 'dateFormat' => 'Y-m-d e', 'timezone' => 'UTC',
 ], true);
+check(str_starts_with($html, '<aside class="calendar">') && str_ends_with(trim($html), '</aside>'), 'Custom wrapper');
+preg_match_all('/<span class="ms__season" data-position="(\w+)">/', $html, $positions);
+check($positions[1] === ['previous', 'current', 'next'], 'Season positions');
+check(substr_count($html, 'ms__position') === 3 && !str_contains($html, '<dl'), 'Season labels and markup');
 preg_match_all('/ms__number">#(\d+)/', $html, $numbers);
 check($numbers[1] === ['72', '1', '2'], 'Snippet order');
 check(substr_count($html, '<time ') === 6 && str_contains($html, '2025-02-04 UTC'), 'Local labels');
 $tag = kirbytext('Before (microseason: 2025-03-01 dates: false period: false translation: true number: true) after.');
+check(str_contains($tag, '<span class="microseasons">'), 'Inline wrapper');
 check(str_contains($tag, '#6') && str_contains($tag, '草木萌動') && str_contains($tag, 'after.</p>'), 'Inline KirbyText');
 check(!str_contains($tag, '<time') && !str_contains($tag, 'Rainwater'), 'Tag switches');
 check(kirbytags('(microseason: 2025-02-29)') === '', 'Invalid tag date');

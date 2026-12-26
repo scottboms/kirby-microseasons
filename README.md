@@ -97,6 +97,8 @@ return [
 
 The snippet and field share the visibility settings and [PHP date format](https://www.php.net/manual/en/datetime.format.php). The legacy keys `includedates` and `dateformat` still work. When both forms are set at the same level, the newer names take precedence.
 
+The snippet uses spans inside the wrapper, with two `time` elements for the optional date range. If your CSS targets `dl`, `dt` or `dd`, switch to the classes `.ms__season`, `.ms__period`, `.ms__name` and `.ms__range`. To stack the rows, use `.ms__season { display: block; }`.
+
 Supported wrappers are `div`, `section`, `article`, `aside`, `header`, `footer`, `main`, `figure`, `li` and `span`. Other values fall back to `div`.
 
 ## Panel field
